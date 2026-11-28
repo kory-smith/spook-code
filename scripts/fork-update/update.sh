@@ -8,8 +8,9 @@
 #   update.sh --release vX.Y.Z        merge that release instead of the latest
 #
 # On failure the branch is reset to where it started and the attempt is kept on
-# `fork-update/failed-<release>` to look at.
-set -euo pipefail
+# `fork-update/failed-<release>` to look at. Logs go to ~/Library/Logs/spook-fork-update.
+# FORK_UPDATE_CLAUDE replaces the `claude` command, to test the failure path with a stub.
+set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="$HOME/.local/bin:$HOME/.local/share/vite-plus/bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
 
@@ -30,6 +31,10 @@ done
 while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(CLAUDE|AI_AGENT$)')
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+installed_version() {
+  plutil -extract CFBundleShortVersionString raw "/Applications/Spook Code.app/Contents/Info.plist" 2>/dev/null ||
+    echo none
+}
 
 if [[ "$(git branch --show-current)" != "$branch" ]]; then
   echo "Check out $branch first; this checkout is on $(git branch --show-current)." >&2
@@ -43,14 +48,13 @@ fi
 
 git fetch --quiet origin --tags
 [[ -n "$release" ]] || release="$(gh release view --repo pingdotgg/t3code --json tagName --jq .tagName)"
-if git merge-base --is-ancestor "$release" HEAD; then
-  echo "Already on upstream $release; nothing to update."
-  exit 0
-fi
-
 start="$(git rev-parse HEAD)"
-log_dir="$(mktemp -d "${TMPDIR:-/tmp}/fork-update.XXXXXX")"
+log_dir="$HOME/Library/Logs/spook-fork-update/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$log_dir"
+agent_changed=""
+
 fail() {
+  trap - ERR
   echo >&2
   echo "Update to $release failed: $*" >&2
   git merge --abort >/dev/null 2>&1 || true
@@ -59,9 +63,32 @@ fail() {
     echo "The attempt is kept on fork-update/failed-$release." >&2
   fi
   git reset --quiet --hard "$start"
-  echo "$branch is back where it started; logs are in $log_dir." >&2
+  echo "$branch is back where it started; run \`vp i\` before working in it. Logs: $log_dir" >&2
   exit 1
 }
+trap 'fail "unexpected error on line $LINENO"' ERR
+
+build_and_install() {
+  step "Building"
+  scripts/fork-update/build.sh >"$log_dir/build.log" 2>&1 || { tail -40 "$log_dir/build.log"; fail "the build failed"; }
+  if [[ "$install" == 0 ]]; then
+    echo "Built release/; not installing (--no-install)."
+    return
+  fi
+  step "Installing"
+  scripts/fork-update/install.sh || fail "install.sh failed"
+}
+
+if git merge-base --is-ancestor "$release" HEAD; then
+  # A run that merged but never installed (a failed install, a closed window) finishes here.
+  if [[ "$install" == 1 && "$(installed_version)" != "${release#v}" ]]; then
+    echo "$branch already has $release, but the installed app is $(installed_version)."
+    build_and_install
+  else
+    echo "Already on upstream $release; nothing to update."
+  fi
+  exit 0
+fi
 
 step "Upstream $release"
 gh release view "$release" --repo pingdotgg/t3code --json body --jq '.body | split("\n## New Contributors")[0] | split("\n") | map(select(test("^- \\*\\*"))) | join("\n")' || true
@@ -71,7 +98,7 @@ agent() {
   local task="$1" log="$2"
   local prompt
   prompt="$(sed "s/{{RELEASE}}/$release/g" scripts/fork-update/prompt.md)"$'\n\n'"## Your task"$'\n\n'"$task"
-  claude -p --permission-mode acceptEdits \
+  "${FORK_UPDATE_CLAUDE:-claude}" -p --permission-mode acceptEdits \
     --allowedTools "Read" "Edit" "Write" "Grep" "Glob" \
     "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" \
     "Bash(git add:*)" "Bash(git checkout --theirs:*)" "Bash(git checkout --ours:*)" \
@@ -81,6 +108,8 @@ agent() {
 }
 
 unmerged() { git diff --name-only --diff-filter=U; }
+# Resolved index entries, so a before/after comparison shows every file Claude changed.
+index_snapshot() { git ls-files -s | awk -F'\t' '$1 ~ / 0$/' | sort; }
 
 step "Merging $release into $branch"
 git config rerere.enabled true
@@ -94,15 +123,15 @@ conflicted="$(unmerged)"
 if [[ -n "$conflicted" ]]; then
   echo "Conflicts:"; sed 's/^/  /' <<<"$conflicted"
   step "Claude is resolving the conflicts"
+  before="$(index_snapshot)"
   agent "Resolve every merge conflict below, then stage each resolved file with \`git add\`.
 Conflicted files:
-$(unmerged)" "$log_dir/resolve.log"
+$conflicted" "$log_dir/resolve.log" || fail "Claude exited with an error (see $log_dir/resolve.log)"
   [[ -z "$(unmerged)" ]] || fail "conflicts left unresolved: $(unmerged | tr '\n' ' ')"
-fi
-if [[ -n "$conflicted" ]]; then
   # shellcheck disable=SC2086 # one path per line, none with spaces
   marked="$(grep -lE '^(<<<<<<<|=======|>>>>>>>)( |$)' $conflicted 2>/dev/null || true)"
   [[ -z "$marked" ]] || fail "conflict markers left in: $(tr '\n' ' ' <<<"$marked")"
+  agent_changed="$(comm -13 <(echo "$before") <(index_snapshot) | cut -f2)"
 fi
 
 step "Installing dependencies"
@@ -131,14 +160,12 @@ if ! run_checks "$log_dir/checks.log"; then
   agent "The merge is committed, but the checks below fail. Fix the fork's code so they pass,
 re-run the failing tests to confirm, and stage your fixes with \`git add\`.
 Failing output (last 200 lines; the full log is $log_dir/checks.log):
-$(tail -200 "$log_dir/checks.log")" "$log_dir/fix.log"
+$(tail -200 "$log_dir/checks.log")" "$log_dir/fix.log" || fail "Claude exited with an error (see $log_dir/fix.log)"
   git add -A
   git diff --cached --quiet || git commit --quiet -m "fix(fork): adapt to upstream $release"
+  agent_changed="$(printf '%s\n%s' "$agent_changed" "$(git diff --name-only "$merge_commit" HEAD)" | sort -u | sed '/^$/d')"
   run_checks "$log_dir/checks-2.log" || { tail -60 "$log_dir/checks-2.log"; fail "checks still fail after Claude's fixes"; }
 fi
-
-step "Building"
-scripts/fork-update/build.sh >"$log_dir/build.log" 2>&1 || { tail -40 "$log_dir/build.log"; fail "the build failed"; }
 
 step "Merged $release"
 git --no-pager log --oneline "$start..HEAD" --first-parent
@@ -147,11 +174,16 @@ echo "Upstream's environment filter PR #25069 is $pr."
 if [[ "$pr" == "MERGED" ]]; then
   echo "It merged: the fork's environment tabs may now duplicate upstream's filter; move them onto it."
 fi
-[[ "$merge_commit" == "$(git rev-parse HEAD)" ]] || echo "Claude adapted the fork to $release; see the last commit."
 
-if [[ "$install" == 0 ]]; then
-  echo "Built release/; not installing (--no-install)."
-  exit 0
+build_and_install
+# Installed: nothing below may roll the merge back.
+trap - ERR
+
+if [[ -n "$agent_changed" ]]; then
+  step "Claude changed these files during the update"
+  sed 's/^/  /' <<<"$agent_changed"
+  tests="$(grep -E '\.test\.' <<<"$agent_changed" || true)"
+  [[ -z "$tests" ]] || { echo "Including tests, which deserve a look:"; sed 's/^/  /' <<<"$tests"; }
+  echo "Its notes are in $log_dir (resolve.log, fix.log)."
+  if [[ -t 0 ]]; then read -r -p "Press Return to close." _ || true; fi
 fi
-step "Installing"
-scripts/fork-update/install.sh
