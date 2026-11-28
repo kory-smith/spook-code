@@ -56,13 +56,18 @@ export function leaveComposer() {
   return true;
 }
 
+// Hidden textareas the terminal and browser panel use as keyboard sinks for their own input. Matched
+// by upstream's own markup, so the fork needs no attribute in those files.
+export const VIM_IGNORED_INPUTS =
+  "[data-vim-ignore], textarea.t3-ghostty-input, [data-server-browser-surface] textarea";
+
 /** Returns whether the key was used. */
 export function handleAreaKey(event: KeyboardEvent) {
   if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return false;
   const direction = DIRECTIONS[event.code];
   if (!direction) return false;
   const target = event.target instanceof Element ? event.target : null;
-  if (target?.closest("[data-vim-ignore], [role='dialog'], [role='menu']")) return false;
+  if (target?.closest(`${VIM_IGNORED_INPUTS}, [role='dialog'], [role='menu']`)) return false;
   const from = target?.closest<HTMLElement>("[data-workspace-area]")?.dataset.workspaceArea;
   const neighbours = from ? NEIGHBOURS[from] : undefined;
   if (!neighbours) return false;
