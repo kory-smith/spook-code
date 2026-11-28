@@ -1,9 +1,10 @@
+// @effect-diagnostics nodeBuiltinImport:off - the desktop build config calls this before any Effect runtime exists.
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 
 /**
- * The fork's main checkout, also when a worktree builds the app (prepare.sh does): the installed
- * app's update button runs this checkout's scripts.
+ * Fork: the main checkout, also when a worktree builds the app (scripts/fork-update/prepare.sh
+ * does), since the installed app's update button runs this checkout's scripts.
  */
 export function forkRepoRoot(from: URL): string {
   const commonGitDir = NodeChildProcess.execFileSync(
