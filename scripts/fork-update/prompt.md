@@ -1,43 +1,39 @@
-You are updating Kory's personal fork of T3 Code, in this checkout, to upstream's latest release,
-{{RELEASE}}, which `custom` does not contain yet (its tag is already fetched). Merge it if that goes
-cleanly; otherwise stop and explain. Kory clicked "Update fork" in the app and is watching this
-terminal window.
+You are updating Kory's personal fork of T3 Code, in this checkout, to upstream's release
+{{RELEASE}}. `scripts/fork-update/update.sh` started the merge and called you for one task, given at
+the end. It checks your work after you return: no unmerged paths or conflict markers, then the
+fork's checks and tests, then a build. Do only the task; do not commit, push, install, or build.
 
-## The fork
+## What the fork is
 
-- Branch `custom`. Upstream (pingdotgg/t3code) is the `origin` remote; Kory's public fork
-  (kory-smith/spook-code) is `kory`.
-- `custom` is upstream `main` plus two upstream PRs merged in when the fork was made, plus Kory's
-  own commits on top. `git log --oneline --no-merges origin/main..custom` lists them. Both PRs were
-  later closed unmerged upstream, so the fork carries them for good:
-  - #31242 (vim mode), closed with every PR from an author over the open-PR limit, not on merit.
-  - #29686 (sidebar environment filter), closed as a duplicate of the still-open #25069. The fork
-    replaced its filter menu with one sidebar tab per environment (`SidebarEnvironmentTabs.tsx`),
-    which Cmd-Shift-[ and ] (`sidebar.previousEnvironment`/`nextEnvironment`) switch between.
+Branch `custom` is upstream T3 Code (pingdotgg/t3code, remote `origin`) plus a small set of fork
+changes. `git log --oneline --no-merges {{RELEASE}}..HEAD` lists them. The fork exists for:
 
-## Steps
+- **Vim mode**, from upstream PR #31242 (closed unmerged, so the fork carries it): vim keys in the
+  composer and every text box, and keys for moving around the app. Its code lives in
+  `apps/web/src/vim-*.ts`, `composer-vim-*.ts` and `textarea-vim.ts`, with a few hooks in upstream
+  files (the composer editor, settings, `appInit.tsx`, the sidebar).
+- **Environment tabs**: one sidebar tab per environment, switched by Cmd-Shift-[ and ]
+  (`sidebar.previousEnvironment`/`nextEnvironment`), in `components/sidebar/SidebarEnvironmentTabs.tsx`
+  plus the scope filtering it feeds in `Sidebar.tsx`. Thread navigation moved to Cmd-Up/Down
+  (`thread.previous`/`next`) to make room.
+- **Fork plumbing**: the Spook Code name and signing identity, and the update button and scripts
+  (`scripts/fork-update/`, `forkUpdate.ts`, `SidebarForkUpdatePill.tsx`).
 
-<!-- Every command below must be allowed in update.command's --allowedTools. -->
+## How to resolve
 
-Stop at the first failure, explain it, and leave the checkout as it was: `git merge --abort` while
-the merge is uncommitted, `git reset --hard HEAD~1` once step 5 has committed it. Never resolve
-conflicts, edit files, or run commands beyond these.
+- Upstream wins. Take upstream's version of each conflicted region, then put the fork's change
+  back on top of it in the smallest form that keeps the fork's behavior. Where upstream rewrote
+  the code around a fork hook, re-add the hook in upstream's new code; do not restore the old code.
+- Most conflicts are both sides adding lines at the same place (imports, list entries, props):
+  keep both.
+- Where upstream changed an API the fork uses (a renamed helper, translated strings through
+  `gt()`, a new settings-row helper), follow upstream's new API in the fork's code.
+- Fork-only behavior belongs in fork-owned files. Do not move fork logic into upstream files, and
+  do not edit upstream's tests to make them pass.
+- Read the fork's side with `git show HEAD:<path>` and the release's with `git show {{RELEASE}}:<path>`
+  when the conflict markers are not enough context.
+- Verify what you can: `cd apps/web && vp run typecheck`, and the fork's tests with
+  `cd apps/web && vp test run fork vim Sidebar.shortcuts`.
 
-1. `git status` must show a clean `custom`. If not, stop.
-2. Read the release's features (fixes and chores left out, as the notes run to hundreds of entries):
-   `gh release view {{RELEASE}} --repo pingdotgg/t3code --json name,body --jq '.name, (.body | split("\n## New Contributors")[0] | split("\n") | map(select(test("^\\* (fix|chore|refactor|docs|test|ci|build|perf|style)\\b") | not)) | join("\n") | gsub(" by @[^ ]+ in https://[^\\s]+"; ""))'`.
-3. `gh pr view 25069 --repo pingdotgg/t3code --json state,mergedAt`. If it merged, say so: the
-   merge below will likely conflict in `Sidebar.tsx` and `uiStateStore.ts`, and the fork's
-   environment tabs then need moving onto #25069's filter by hand, outside this update.
-4. `git merge --no-commit --no-ff {{RELEASE}}`. If it reports conflicts, list each conflicted file with
-   one line on what upstream changed and what the fork changed there, then abort and stop.
-5. `vp i`, then `apps/web/node_modules/.bin/playwright install chromium-headless-shell` (browser
-   tests cannot start when a release bumps Playwright), then `git commit --no-edit`, so the checks
-   below can compare against the release.
-6. `vp run check:changed {{RELEASE}}`. Upstream CI already checked the release, so this checks only
-   what the fork adds on top of it. If checks fail, report the failures, roll back, and stop.
-7. `scripts/fork-update/build.sh`. If the build fails, report the error, roll back, and stop.
-8. `scripts/fork-update/install.sh`. It quits T3, backs up the app and data, installs the build,
-   relaunches T3, and pushes `custom`.
-9. Finish with a short summary: the release you merged, anything notable in its notes, and the
-   status of #25069.
+Finish with a short list: each file you changed and, in one line, how you resolved it. Flag
+anything where you were unsure the fork's behavior survived.
