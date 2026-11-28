@@ -1,6 +1,5 @@
 import { resolveShortcutCommand } from "./keybindings";
 import { requestSidebarScope, useSidebarKeyState } from "./lib/sidebarKeyState";
-import { openRowContextMenu } from "./lib/sidebarTree";
 import { requestWorkspaceFocus } from "./lib/workspaceFocus";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "./state/server";
@@ -242,4 +241,17 @@ export function handleSidebarKey(sequence: string, active: Element | null) {
   if (stay === undefined) return false;
   openSidebarRow(row, stay);
   return true;
+}
+
+/** Opens a row's menu under it through the row's own selection-aware handler, Electron's native menu included. */
+function openRowContextMenu(row: HTMLElement) {
+  const rect = row.getBoundingClientRect();
+  row.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: rect.left,
+      clientY: rect.bottom,
+    }),
+  );
 }
