@@ -147,17 +147,20 @@ describe("textareas", () => {
   });
 
   it.each([
-    ["marked", <textarea aria-label="sink" data-vim-ignore="" />],
-    ["terminal", <textarea aria-label="sink" className="t3-ghostty-input" />],
+    ["marked", () => <textarea aria-label="sink" data-vim-ignore="" />],
+    // oxlint-disable-next-line shadcn/no-unknown-classes -- Ghostty's surface sets this class on its own input, not Tailwind
+    ["terminal", () => <textarea aria-label="sink" className="t3-ghostty-input" />],
     [
       "browser panel",
-      <div data-server-browser-surface="tab">
-        <textarea aria-label="sink" />
-      </div>,
+      () => (
+        <div data-server-browser-surface="tab">
+          <textarea aria-label="sink" />
+        </div>
+      ),
     ],
   ])("leaves the %s hidden input alone", async (_name, sink) => {
     using _vim = useVimMode();
-    await using screen = await render(sink);
+    await using screen = await render(sink());
     await userEvent.click(screen.getByLabelText("sink"));
     await userEvent.keyboard("{Escape}dd");
     expect((document.querySelector("textarea") as HTMLTextAreaElement).value).toBe("dd");

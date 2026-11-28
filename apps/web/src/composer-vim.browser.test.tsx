@@ -341,7 +341,7 @@ describe("vim mode", () => {
       "{Escape}Gddatail",
       "first para\ntail",
     ],
-    ["stays outside a list", "- a\n- b\n\nlast", "{Escape}Gdd", "- a\n- b\n"],
+    ["stays outside a list", "- a\n- b\n\n\nlast", "{Escape}Gdd", "- a\n- b\n"],
   ])("dd on the last line %s", async (_name, value, keys, expected) => {
     await using screen = await mountVim(value);
     await userEvent.keyboard(keys);

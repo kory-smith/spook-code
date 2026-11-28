@@ -1,3 +1,4 @@
+import { T, Var } from "gt-react";
 import { CircleArrowUpIcon } from "lucide-react";
 
 import { startForkUpdate, useForkUpdate } from "../../forkUpdate";
@@ -12,7 +13,11 @@ export function SidebarForkUpdatePill() {
       <SidebarMenuItem>
         <SidebarMenuButton onClick={startForkUpdate}>
           <CircleArrowUpIcon />
-          <span className="truncate">Update fork to {release}</span>
+          <span className="truncate">
+            <T>
+              Update fork to <Var>{release}</Var>
+            </T>
+          </span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

@@ -45,7 +45,7 @@ let mode: "off" | "visual" | FindKey = "off";
 let lastFind: Find | null = null;
 
 function copy(text: string) {
-  void writeTextToClipboard(text, "selection").catch(() => {});
+  void writeTextToClipboard(text).catch(() => {});
 }
 
 function startVisual(node: Text, offset: number) {

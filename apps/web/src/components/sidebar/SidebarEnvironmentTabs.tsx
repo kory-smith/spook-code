@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { useGT } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
 
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
@@ -23,7 +24,7 @@ const TAB_STORAGE_KEY = "t3code:fork:sidebar-environment-tab";
 const StoredTab = Schema.NullOr(Schema.String);
 
 /** The environment list arrives in no fixed order, so Local leads and the rest sort by name. */
-export function sortEnvironmentTabs<T extends EnvironmentTab>(
+function sortEnvironmentTabs<T extends EnvironmentTab>(
   environments: ReadonlyArray<T>,
   primaryEnvironmentId: EnvironmentId | null,
 ): T[] {
@@ -63,7 +64,7 @@ export function useRevealedEnvironmentTab(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a route reveal's environment back to the persisted tab, as the sidebar does for its project scope
   useEffect(() => {
     if (revealWidensScope) onReveal();
-  }, [revealWidensScope, routeEnvironmentId]);
+  }, [revealWidensScope]);
 }
 
 /** One tab per environment, so local and remote threads never share a list. */
@@ -76,6 +77,7 @@ export function SidebarEnvironmentTabs(props: {
 }) {
   const environments = sortEnvironmentTabs(props.environments, props.primaryEnvironmentId);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const gt = useGT();
 
   // `sidebar.previousEnvironment`/`nextEnvironment` (Cmd-Shift-[ and ]) step through the tabs.
   const onWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -110,7 +112,7 @@ export function SidebarEnvironmentTabs(props: {
   }, []);
 
   return (
-    <div role="tablist" aria-label="Environments" className="mb-1 flex gap-1">
+    <div role="tablist" aria-label={gt("Environments")} className="mb-1 flex gap-1">
       {environments.map(({ environmentId, label }) => {
         const selected = environmentId === props.selectedEnvironmentId;
         return (
@@ -125,7 +127,9 @@ export function SidebarEnvironmentTabs(props: {
             )}
             onClick={() => props.onChange(environmentId)}
           >
-            {environmentId === props.primaryEnvironmentId ? "Local" : label}
+            {environmentId === props.primaryEnvironmentId
+              ? gt("Local", { $context: "machine location" })
+              : label}
           </button>
         );
       })}

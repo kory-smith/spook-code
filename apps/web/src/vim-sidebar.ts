@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+
 import { resolveShortcutCommand } from "./keybindings";
 import { requestSidebarScope, useSidebarKeyState } from "./lib/sidebarKeyState";
 import { requestWorkspaceFocus } from "./lib/workspaceFocus";
@@ -20,19 +22,19 @@ const STAY_AFTER_OPEN: Readonly<Record<string, boolean>> = {
 
 /** The sidebar keys, in the order the `?` help lists them. */
 export const SIDEBAR_KEYS: ReadonlyArray<{ readonly keys: readonly string[]; label: string }> = [
-  { keys: ["Enter", "o"], label: "Open the thread and go to the composer" },
-  { keys: ["l", "go"], label: "Open the thread and stay in the sidebar" },
-  { keys: ["m"], label: "Open the row's menu" },
-  { keys: ["x"], label: "Collapse the section or folder, or expand a collapsed one" },
-  { keys: ["X"], label: "Collapse everything, or expand everything" },
-  { keys: ["I"], label: "Show or hide Snoozed and Settled" },
-  { keys: ["C"], label: "Show only this project" },
-  { keys: ["U"], label: "Reset the filter to all projects" },
-  { keys: ["F"], label: "Filter by project, then back to the list" },
-  { keys: ["1–9"], label: "Open a thread by position, pinned first" },
-  { keys: ["A"], label: "Widen the sidebar, or restore it" },
-  { keys: ["gt", "gT"], label: "Next or previous environment" },
-  { keys: ["?"], label: "Show these keys" },
+  { keys: ["Enter", "o"], label: msg("Open the thread and go to the composer") },
+  { keys: ["l", "go"], label: msg("Open the thread and stay in the sidebar") },
+  { keys: ["m"], label: msg("Open the row's menu") },
+  { keys: ["x"], label: msg("Collapse the section or folder, or expand a collapsed one") },
+  { keys: ["X"], label: msg("Collapse everything, or expand everything") },
+  { keys: ["I"], label: msg("Show or hide Snoozed and Settled") },
+  { keys: ["C"], label: msg("Show only this project") },
+  { keys: ["U"], label: msg("Reset the filter to all projects") },
+  { keys: ["F"], label: msg("Filter by project, then back to the list") },
+  { keys: ["1–9"], label: msg("Open a thread by position, pinned first") },
+  { keys: ["A"], label: msg("Widen the sidebar, or restore it") },
+  { keys: ["gt", "gT"], label: msg("Next or previous environment") },
+  { keys: ["?"], label: msg("Show these keys") },
 ];
 
 export function openSidebarRow(row: HTMLElement, stay: boolean) {
