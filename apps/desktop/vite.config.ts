@@ -1,10 +1,10 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
-import * as NodeURL from "node:url";
 
 import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
+import { forkRepoRoot } from "../../scripts/fork-update/fork-repo.ts";
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
@@ -15,7 +15,7 @@ const domTests = ["src/preview/PickPreload.test.ts"];
 const isMainProcessExternal = (id: string) =>
   id === "electron" || id.startsWith("electron/") || isDesktopRuntimeExternalDependency(id);
 const shouldLaunchElectronAfterPack = process.env.T3CODE_DESKTOP_DEV === "1";
-const repoRoot = NodeURL.fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
+const repoRoot = forkRepoRoot(new URL(".", import.meta.url));
 // tsdown runs onSuccess through a shell. dash forks instead of exec'ing the last command, which
 // would leave an `sh` between `vp pack` and the supervisor and hide `vp pack` dying from it.
 const devElectronCommand =

@@ -7,6 +7,9 @@
 #   update.sh --branch B --no-install update branch B and stop after the build (a dry run)
 #   update.sh --release vX.Y.Z        merge that release instead of the latest
 #
+# When prepare.sh has already merged, checked and built the release for this branch's current
+# commit, the update fast-forwards to its result and installs that build instead.
+#
 # On failure the branch is reset to where it started and the attempt is kept on
 # `fork-update/failed-<release>` to look at. Logs go to ~/Library/Logs/spook-fork-update.
 # FORK_UPDATE_CLAUDE replaces the `claude` command, to test the failure path with a stub.
@@ -68,15 +71,19 @@ fail() {
 }
 trap 'fail "unexpected error on line $LINENO"' ERR
 
-build_and_install() {
-  step "Building"
-  scripts/fork-update/build.sh >"$log_dir/build.log" 2>&1 || { tail -40 "$log_dir/build.log"; fail "the build failed"; }
+install_build() {
   if [[ "$install" == 0 ]]; then
-    echo "Built release/; not installing (--no-install)."
+    echo "Built $1; not installing (--no-install)."
     return
   fi
   step "Installing"
-  scripts/fork-update/install.sh || fail "install.sh failed"
+  scripts/fork-update/install.sh "$1" || fail "install.sh failed"
+}
+
+build_and_install() {
+  step "Building"
+  scripts/fork-update/build.sh >"$log_dir/build.log" 2>&1 || { tail -40 "$log_dir/build.log"; fail "the build failed"; }
+  install_build "$PWD/release"
 }
 
 if git merge-base --is-ancestor "$release" HEAD; then
@@ -87,6 +94,16 @@ if git merge-base --is-ancestor "$release" HEAD; then
   else
     echo "Already on upstream $release; nothing to update."
   fi
+  exit 0
+fi
+
+prepared="$(dirname "$PWD")/$(basename "$PWD")-update"
+if [[ -f "$prepared/release/.prepared" && "$(cat "$prepared/release/.prepared")" == "$release $start" ]]; then
+  step "Installing $release, prepared in the background"
+  git merge --quiet --ff-only fork-update/prepared || fail "could not fast-forward to the prepared merge"
+  git --no-pager log --oneline "$start..HEAD" --first-parent
+  vp i >"$log_dir/install.log" 2>&1 || fail "vp i failed (see $log_dir/install.log)"
+  install_build "$prepared/release"
   exit 0
 fi
 

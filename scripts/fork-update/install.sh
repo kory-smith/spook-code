@@ -4,9 +4,11 @@
 # Roll back by moving the backed-up app into /Applications and restoring the .sqlite files.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-built="$(find "$repo/release" -maxdepth 2 -name '*.app' -print -quit)"
+# The build to install: release/ here, or the one prepare.sh built in its worktree.
+release_dir="${1:-$repo/release}"
+built="$(find "$release_dir" -maxdepth 2 -name '*.app' -print -quit)"
 if [[ -z "$built" ]]; then
-  echo "No built app in $repo/release; run build.sh first." >&2
+  echo "No built app in $release_dir; run build.sh first." >&2
   exit 1
 fi
 app="/Applications/$(basename "$built")"
@@ -32,7 +34,7 @@ for database in "$userdata"/*.sqlite; do
 done
 echo "Backed up the previous app and T3's databases to $backup"
 
-# Same volume, so moving is instant; the next build starts from an empty release/ anyway.
+# Same volume, so moving is instant; the next build starts from an empty release dir anyway.
 mv "$built" "$app"
 # `open` hands this shell's environment to the app, and every terminal T3 opens inherits it. Run
 # from a Claude session, that would make a `claude` started there join the dead session.
