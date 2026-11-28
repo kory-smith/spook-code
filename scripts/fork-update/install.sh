@@ -34,7 +34,11 @@ echo "Backed up the previous app and T3's databases to $backup"
 
 # Same volume, so moving is instant; the next build starts from an empty release/ anyway.
 mv "$built" "$app"
-open "$app"
+# `open` hands this shell's environment to the app, and every terminal T3 opens inherits it. Run
+# from a Claude session, that would make a `claude` started there join the dead session.
+session_env=()
+while IFS= read -r name; do session_env+=(-u "$name"); done < <(compgen -e | grep -E '^(CLAUDE|AI_AGENT$)')
+env ${session_env[@]+"${session_env[@]}"} open "$app"
 echo "Installed and relaunched $(basename "$app")."
 
 # Keep the three newest backups.
