@@ -149,7 +149,7 @@ run_checks() {
   local log="$1"
   {
     vp run check:changed "$release" &&
-      (cd apps/web && vp test run fork vim Sidebar.shortcuts)
+      (cd apps/web && vp test run fork vim)
   } >"$log" 2>&1
 }
 

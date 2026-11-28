@@ -109,7 +109,7 @@ export function SidebarEnvironmentTabs(props: {
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for the environment tab shortcuts
   useEffect(() => {
-    // Capture, as the sidebar's thread shortcuts do, so a focused editor cannot claim the keys.
+    // Capture, so a focused editor cannot claim the keys first.
     window.addEventListener("keydown", onWindowKeyDown, true);
     return () => window.removeEventListener("keydown", onWindowKeyDown, true);
   }, []);

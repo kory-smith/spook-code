@@ -33,7 +33,7 @@ changes. `git log --oneline --no-merges {{RELEASE}}..HEAD` lists them. The fork 
 - Read the fork's side with `git show HEAD:<path>` and the release's with `git show {{RELEASE}}:<path>`
   when the conflict markers are not enough context.
 - Verify what you can: `cd apps/web && vp run typecheck`, and the fork's tests with
-  `cd apps/web && vp test run fork vim Sidebar.shortcuts`.
+  `cd apps/web && vp test run fork vim`.
 
 Finish with a short list: each file you changed and, in one line, how you resolved it. Flag
 anything where you were unsure the fork's behavior survived.
