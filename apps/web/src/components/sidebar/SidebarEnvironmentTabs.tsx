@@ -60,11 +60,14 @@ export function useRevealedEnvironmentTab(
   routeEnvironmentId: EnvironmentId | undefined,
   setTab: (environmentId: string | null) => void,
 ) {
-  const onReveal = useEffectEvent(() => setTab(routeEnvironmentId ?? null));
+  const onReveal = useEffectEvent((environmentId: EnvironmentId | undefined) =>
+    setTab(environmentId ?? null),
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a route reveal's environment back to the persisted tab, as the sidebar does for its project scope
   useEffect(() => {
-    if (revealWidensScope) onReveal();
-  }, [revealWidensScope]);
+    // A reveal can stay widened while the route moves to another environment's thread.
+    if (revealWidensScope) onReveal(routeEnvironmentId);
+  }, [revealWidensScope, routeEnvironmentId]);
 }
 
 /** One tab per environment, so local and remote threads never share a list. */
