@@ -20,7 +20,6 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectExpandedById: {},
     projectOrder: [],
     sidebarProjectScopeKeys: [],
-    sidebarEnvironmentScopeId: null,
     threadLastVisitedAtById: {},
     threadChangedFilesExpandedById: {},
     defaultAdvertisedEndpointKey: null,
@@ -127,7 +126,6 @@ describe("parsePersistedState", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
-      sidebarEnvironmentScopeId: null,
       pullRequestMergeMethod: "merge",
       threadChangedFilesExpandedById: {
         "environment:thread-1": {
@@ -234,7 +232,6 @@ describe("uiStateStore persistence", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
-      sidebarEnvironmentScopeId: null,
       threadChangedFilesExpansionVersion: 2,
       threadChangedFilesExpandedById: {
         "environment:thread-1": {
@@ -249,20 +246,15 @@ describe("uiStateStore persistence", () => {
     });
   });
 
-  it("restores the sidebar project and environment scope across reloads", () => {
+  it("restores the sidebar project scope across reloads", () => {
     const keys = ["github.com/pingdotgg/t3code", "github.com/pingdotgg/uploadthing"];
-    persistState(
-      makeUiState({ sidebarProjectScopeKeys: keys, sidebarEnvironmentScopeId: "environment-a" }),
-    );
+    persistState(makeUiState({ sidebarProjectScopeKeys: keys }));
 
     const persisted = JSON.parse(
       localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
     ) as PersistedUiState;
 
-    expect(parsePersistedState(persisted)).toMatchObject({
-      sidebarProjectScopeKeys: keys,
-      sidebarEnvironmentScopeId: "environment-a",
-    });
+    expect(parsePersistedState(persisted).sidebarProjectScopeKeys).toEqual(keys);
   });
 
   it("keeps a single-project scope readable by older clients", () => {

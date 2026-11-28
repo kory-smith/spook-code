@@ -249,7 +249,11 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
-import { SidebarEnvironmentTabs, sortEnvironmentTabs } from "./sidebar/SidebarEnvironmentTabs";
+import {
+  SidebarEnvironmentTabs,
+  useRevealedEnvironmentTab,
+  useSidebarEnvironmentTab,
+} from "./sidebar/SidebarEnvironmentTabs";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { TooltipProvider } from "./ui/tooltip";
 import {
@@ -1014,9 +1018,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const projectGroupsRef = useRef(projectGroups);
   const persistedProjectScopeKeys = useUiStateStore((store) => store.sidebarProjectScopeKeys);
   const setPersistedProjectScopeKeys = useUiStateStore((store) => store.setSidebarProjectScopeKeys);
-  const persistedEnvironmentScopeId = useUiStateStore((store) => store.sidebarEnvironmentScopeId);
-  const setPersistedEnvironmentScopeId = useUiStateStore(
-    (store) => store.setSidebarEnvironmentScopeId,
+  const [chosenEnvironmentScopeId, setPersistedEnvironmentScopeId] = useSidebarEnvironmentTab(
+    environments,
+    primaryEnvironmentId,
   );
   const [projectScopeMenuState, dispatchProjectScopeMenu] = useReducer(
     reduceSidebarProjectScopeMenuState,
@@ -1088,13 +1092,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedEnvironmentScopeId(environmentId);
     scrollSidebarToTop(sidebarContentRef.current);
   };
-  // Environments are tabs, so once a second one exists exactly one is always chosen.
-  const chosenEnvironmentScopeId =
-    environments.length < 2
-      ? null
-      : (environments.find(
-          (environment) => environment.environmentId === persistedEnvironmentScopeId,
-        )?.environmentId ?? primaryEnvironmentId);
   // A scope whose project is gone reads as all projects once every snapshot has
   // loaded. The stored keys are left alone, so the scope returns with its project.
   // An archived project's scope reads as all projects, matching the menu.
@@ -1193,14 +1190,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (!revealWidensScope) return;
     clearSelection();
     setPersistedProjectScopeKeys([]);
-    setPersistedEnvironmentScopeId(routeThreadRef?.environmentId ?? null);
-  }, [
-    clearSelection,
+  }, [clearSelection, revealWidensScope, setPersistedProjectScopeKeys]);
+  useRevealedEnvironmentTab(
     revealWidensScope,
     routeThreadRef?.environmentId,
-    setPersistedProjectScopeKeys,
     setPersistedEnvironmentScopeId,
-  ]);
+  );
   const revealActiveRow = useActiveRowReveal(routeReveal, routeRowThreadKey);
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const scratchMachineLabelFor = (
@@ -2967,7 +2962,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread and environment tab shortcuts using the current lists
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
     const onWindowKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || isCommandPaletteOpen() || isModelPickerOpen()) {
@@ -2986,23 +2981,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         navigateToThread(scopeThreadRef(targetThread.environmentId, targetThread.id));
         return true;
       };
-      const environmentStep =
-        command === "sidebar.previousEnvironment"
-          ? -1
-          : command === "sidebar.nextEnvironment"
-            ? 1
-            : 0;
-      if (environmentStep !== 0) {
-        const tabs = sortEnvironmentTabs(environments, primaryEnvironmentId);
-        if (tabs.length < 2) return;
-        const current = tabs.findIndex((tab) => tab.environmentId === environmentScopeId);
-        event.preventDefault();
-        event.stopPropagation();
-        setEnvironmentScopeId(
-          tabs[(current + environmentStep + tabs.length) % tabs.length]!.environmentId,
-        );
-        return;
-      }
       const traversalDirection = threadTraversalDirectionFromCommand(command);
       if (traversalDirection !== null) {
         navigateToThreadKey(
@@ -3022,15 +3000,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     window.addEventListener("keydown", onWindowKeyDown, true);
     return () => window.removeEventListener("keydown", onWindowKeyDown, true);
   }, [
-    environmentScopeId,
-    environments,
     keybindings,
     navigateToThread,
     orderedThreadKeys,
-    primaryEnvironmentId,
     routeRowThreadKey,
     routeThreadRef,
-    setEnvironmentScopeId,
     threadByKey,
   ]);
 
@@ -3079,6 +3053,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 environments={environments}
                 primaryEnvironmentId={primaryEnvironmentId}
                 selectedEnvironmentId={environmentScopeId}
+                routeThreadRef={routeThreadRef}
                 onChange={setEnvironmentScopeId}
               />
             ) : null}

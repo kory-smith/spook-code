@@ -63,6 +63,8 @@ it("shows one sidebar tab per environment, filters threads by it, and switches w
   const thread = threadWithHistory("thread-a", 1);
   using _environment = installFakeEnvironment([thread]);
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  const storedTab = () => localStorage.getItem("t3code:fork:sidebar-environment-tab");
+  using _storage = { [Symbol.dispose]: () => localStorage.clear() };
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -90,6 +92,8 @@ it("shows one sidebar tab per environment, filters threads by it, and switches w
   await userEvent.click(remote);
   await expectTab(remote, local);
   await expect.element(threadRow).not.toBeInTheDocument();
+  // Kept across reloads.
+  expect(storedTab()).toContain(REMOTE_ENVIRONMENT_ID);
 
   await userEvent.keyboard("{Control>}{Shift>}]{/Shift}{/Control}");
   await expectTab(local, remote);

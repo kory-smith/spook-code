@@ -1,11 +1,26 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { useEffect, useEffectEvent } from "react";
 
+import { isCommandPaletteOpen } from "~/commandPaletteBus";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { resolveShortcutCommand } from "~/keybindings";
 import { cn } from "~/lib/utils";
+import { isModelPickerOpen } from "~/modelPickerVisibility";
+import { primaryServerKeybindingsAtom } from "~/state/server";
+import { threadShortcutContext } from "../Sidebar.logic";
+
+// Fork: one sidebar tab per environment. Its state and shortcuts live here, not in upstream's
+// sidebar store and keydown handler, so upstream's edits there never conflict with the fork.
 
 interface EnvironmentTab {
   readonly environmentId: EnvironmentId;
   readonly label: string;
 }
+
+const TAB_STORAGE_KEY = "t3code:fork:sidebar-environment-tab";
+const StoredTab = Schema.NullOr(Schema.String);
 
 /** The environment list arrives in no fixed order, so Local leads and the rest sort by name. */
 export function sortEnvironmentTabs<T extends EnvironmentTab>(
@@ -21,14 +36,79 @@ export function sortEnvironmentTabs<T extends EnvironmentTab>(
   );
 }
 
+/**
+ * The chosen tab, kept across reloads. Once a second environment exists exactly one is chosen,
+ * falling back to the primary environment; with one environment there are no tabs.
+ */
+export function useSidebarEnvironmentTab(
+  environments: ReadonlyArray<EnvironmentTab>,
+  primaryEnvironmentId: EnvironmentId | null,
+) {
+  const [stored, setStored] = useLocalStorage(TAB_STORAGE_KEY, null, StoredTab);
+  const chosen =
+    environments.length < 2
+      ? null
+      : (environments.find((environment) => environment.environmentId === stored)?.environmentId ??
+        primaryEnvironmentId);
+  return [chosen, setStored] as const;
+}
+
+/** Opening a thread from another environment, which widens the scope to reveal it, switches to its tab. */
+export function useRevealedEnvironmentTab(
+  revealWidensScope: boolean,
+  routeEnvironmentId: EnvironmentId | undefined,
+  setTab: (environmentId: string | null) => void,
+) {
+  const onReveal = useEffectEvent(() => setTab(routeEnvironmentId ?? null));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a route reveal's environment back to the persisted tab, as the sidebar does for its project scope
+  useEffect(() => {
+    if (revealWidensScope) onReveal();
+  }, [revealWidensScope, routeEnvironmentId]);
+}
+
 /** One tab per environment, so local and remote threads never share a list. */
 export function SidebarEnvironmentTabs(props: {
   readonly environments: ReadonlyArray<EnvironmentTab>;
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly selectedEnvironmentId: EnvironmentId | null;
+  readonly routeThreadRef: ScopedThreadRef | null;
   readonly onChange: (environmentId: EnvironmentId) => void;
 }) {
   const environments = sortEnvironmentTabs(props.environments, props.primaryEnvironmentId);
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+
+  // `sidebar.previousEnvironment`/`nextEnvironment` (Cmd-Shift-[ and ]) step through the tabs.
+  const onWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.repeat || isCommandPaletteOpen() || isModelPickerOpen()) {
+      return;
+    }
+    const command = resolveShortcutCommand(event, keybindings, {
+      platform: navigator.platform,
+      context: threadShortcutContext(props.routeThreadRef),
+    });
+    const step =
+      command === "sidebar.previousEnvironment"
+        ? -1
+        : command === "sidebar.nextEnvironment"
+          ? 1
+          : 0;
+    if (step === 0 || environments.length < 2) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = environments.findIndex(
+      (tab) => tab.environmentId === props.selectedEnvironmentId,
+    );
+    props.onChange(
+      environments[(current + step + environments.length) % environments.length]!.environmentId,
+    );
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for the environment tab shortcuts
+  useEffect(() => {
+    // Capture, as the sidebar's thread shortcuts do, so a focused editor cannot claim the keys.
+    window.addEventListener("keydown", onWindowKeyDown, true);
+    return () => window.removeEventListener("keydown", onWindowKeyDown, true);
+  }, []);
+
   return (
     <div role="tablist" aria-label="Environments" className="mb-1 flex gap-1">
       {environments.map(({ environmentId, label }) => {
