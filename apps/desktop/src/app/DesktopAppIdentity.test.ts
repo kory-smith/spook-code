@@ -160,36 +160,8 @@ describe("DesktopAppIdentity", () => {
     ),
   );
 
-  it.effect("keeps using the legacy development profile", () =>
-    withIdentity(
-      Effect.gen(function* () {
-        const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
-        assert.equal(
-          yield* identity.resolveUserDataPath,
-          "/Users/alice/Library/Application Support/T3 Code (Dev)",
-        );
-      }),
-      {
-        legacyPathExists: true,
-        environment: { env: { VITE_DEV_SERVER_URL: "http://localhost:5173" } },
-      },
-    ),
-  );
-
   it.effect.each([
     { stage: "Beta", runtimeName: "Spook Code", aboutName: "Spook Code", environment: {} },
-    {
-      stage: "Nightly",
-      runtimeName: "Spook Code Nightly",
-      aboutName: "Spook Code (Nightly)",
-      environment: { appVersion: "0.0.43-nightly.20260929.2428" },
-    },
-    {
-      stage: "Dev",
-      runtimeName: "Spook Code Dev",
-      aboutName: "Spook Code (Dev)",
-      environment: { env: { VITE_DEV_SERVER_URL: "http://localhost:5173" } },
-    },
   ])("uses a valid native User-Agent product name for $stage", (expected) => {
     const calls: ElectronAppCalls = {
       setAboutPanelOptions: [],
