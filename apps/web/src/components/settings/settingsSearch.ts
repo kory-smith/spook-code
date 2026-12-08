@@ -893,12 +893,11 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "composer-vim-mode",
-    title: msg("Vim mode"),
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- fork copy stays English so the fork never edits upstream's generated catalogs
+    title: "Vim mode",
     to: "/settings/chat",
     searchTerms: [
-      msg(
-        "composer vi vim keybindings modal normal insert motions editor navigation hjkl textarea",
-      ),
+      "composer vi vim keybindings modal normal insert motions editor navigation hjkl textarea",
     ],
   },
   {

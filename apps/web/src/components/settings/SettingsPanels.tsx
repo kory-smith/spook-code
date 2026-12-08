@@ -605,7 +605,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.composerRichTextEnabled !== DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled
       ? [gt`Rich text composer`]
       : []),
-    ...(settings.vimModeEnabled !== DEFAULT_UNIFIED_SETTINGS.vimModeEnabled ? [gt`Vim mode`] : []),
+    ...(settings.vimModeEnabled !== DEFAULT_UNIFIED_SETTINGS.vimModeEnabled ? ["Vim mode"] : []),
     ...(settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut ? [gt`Send shortcut`] : []),
     ...(settings.followUpBehavior !== DEFAULT_UNIFIED_SETTINGS.followUpBehavior
       ? [gt`Follow-up behavior`]
@@ -1298,11 +1298,13 @@ export function ChatSettingsPanel() {
         />
         <SettingsRow
           {...setting("composer-vim-mode")}
-          description={gt`Use vim keys in text boxes and to move around the app.`}
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- fork copy stays English so the fork never edits upstream's generated catalogs
+          description="Use vim keys in text boxes and to move around the app."
           resetAction={
             settings.vimModeEnabled !== DEFAULT_UNIFIED_SETTINGS.vimModeEnabled ? (
               <SettingResetButton
-                ariaLabel={gt`Reset vim mode to default`}
+                // oxlint-disable-next-line t3code/no-untranslated-copy -- fork copy stays English so the fork never edits upstream's generated catalogs
+                ariaLabel="Reset vim mode to default"
                 onClick={() =>
                   updateSettings({
                     vimModeEnabled: DEFAULT_UNIFIED_SETTINGS.vimModeEnabled,
@@ -1315,7 +1317,8 @@ export function ChatSettingsPanel() {
             <Switch
               checked={settings.vimModeEnabled}
               onCheckedChange={(checked) => updateSettings({ vimModeEnabled: Boolean(checked) })}
-              aria-label={gt`Vim mode`}
+              // oxlint-disable-next-line t3code/no-untranslated-copy -- fork copy stays English so the fork never edits upstream's generated catalogs
+              aria-label="Vim mode"
             />
           }
         />

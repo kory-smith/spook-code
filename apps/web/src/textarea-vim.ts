@@ -52,7 +52,7 @@ function changedRange(before: string, after: string) {
   return { start, oldEnd: before.length - tail, newEnd: after.length - tail };
 }
 
-export class TextareaVimEditor extends VimEditor {
+class TextareaVimEditor extends VimEditor {
   /** Normal and visual modes keep their own cursor; the DOM selection only draws it. */
   private anchor = 0;
   private head = 0;

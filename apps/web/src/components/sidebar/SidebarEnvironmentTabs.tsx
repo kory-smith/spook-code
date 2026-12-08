@@ -115,7 +115,7 @@ export function SidebarEnvironmentTabs(props: {
   }, []);
 
   return (
-    <div role="tablist" aria-label={gt("Environments")} className="mb-1 flex gap-1">
+    <div role="tablist" aria-label={gt`Environments`} className="mb-1 flex gap-1">
       {environments.map(({ environmentId, label }) => {
         const selected = environmentId === props.selectedEnvironmentId;
         return (
@@ -131,7 +131,7 @@ export function SidebarEnvironmentTabs(props: {
             onClick={() => props.onChange(environmentId)}
           >
             {environmentId === props.primaryEnvironmentId
-              ? gt("Local", { $context: "machine location" })
+              ? gt({ context: "machine location" })`Local`
               : label}
           </button>
         );
