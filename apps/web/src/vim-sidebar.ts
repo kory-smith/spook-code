@@ -149,8 +149,9 @@ let stopFilterWatch: AbortController | undefined;
 
 /** Picking a project returns focus to the filter button, so carry on in the list instead. */
 function openProjectFilter() {
+  // Upstream labels the trigger "Projects", or "Projects: a, b" while filtered.
   const trigger = document.querySelector<HTMLElement>(
-    `${SIDEBAR} [aria-label^="Filter threads by project"]`,
+    `${SIDEBAR} [aria-label="Projects"], ${SIDEBAR} [aria-label^="Projects: "]`,
   );
   if (!trigger) return;
   stopFilterWatch?.abort();

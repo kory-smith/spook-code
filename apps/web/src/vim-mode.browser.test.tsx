@@ -296,7 +296,7 @@ function SidebarTree({
   const [expanded, setExpanded] = useState({ snoozed: true, settled: false });
   return (
     <nav data-workspace-area="sidebar" ref={attachSidebarTree}>
-      <button type="button" aria-label="Filter threads by project" onClick={onFilter}>
+      <button type="button" aria-label="Projects" onClick={onFilter}>
         filter
       </button>
       {(["snoozed", "settled"] as const).map((shelf) => (
@@ -388,7 +388,7 @@ describe("sidebar tree keys", () => {
     focusThread();
     await userEvent.keyboard("F");
     expect(onFilter).toHaveBeenCalledOnce();
-    document.querySelector<HTMLElement>('[aria-label="Filter threads by project"]')!.focus();
+    document.querySelector<HTMLElement>('[aria-label="Projects"]')!.focus();
     expect(focusRequests).toHaveBeenCalledWith(expect.objectContaining({ area: "sidebar" }));
   });
 
@@ -397,7 +397,7 @@ describe("sidebar tree keys", () => {
     focusRequests.mockClear();
     const onFilter = vi.fn();
     await using _screen = await render(<SidebarTree onFilter={onFilter} />);
-    document.querySelector<HTMLElement>('[aria-label="Filter threads by project"]')!.focus();
+    document.querySelector<HTMLElement>('[aria-label="Projects"]')!.focus();
     await userEvent.keyboard("j");
     expect(onFilter).not.toHaveBeenCalled();
     expect(focusRequests).toHaveBeenCalledWith(expect.objectContaining({ area: "sidebar" }));
