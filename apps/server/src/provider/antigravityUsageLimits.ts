@@ -60,6 +60,9 @@ const UsageOutput = Schema.Struct({
   }),
 });
 const decodeUsageOutput = Schema.decodeUnknownOption(Schema.fromJsonString(UsageOutput));
+const decodeTokenEmail = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ id_token_email: Schema.optional(Schema.String) })),
+);
 
 const WINDOWS: Record<
   string,
@@ -127,9 +130,10 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const platform = yield* HostProcess.Platform;
-  const homeDirectory = yield* HostProcess.HomeDirectory;
-  const caBundlePath = yield* resolveAntigravityCaBundle(platform, input.environment);
+  const caBundlePath = yield* resolveAntigravityCaBundle(
+    yield* HostProcess.Platform,
+    input.environment,
+  );
   const tokenPath = path.join(input.profileDirectory, "antigravity-acp", "antigravity-oauth-token");
   const usageHome = path.join(input.profileDirectory, "usage-home");
   const usageTokenPath = path.join(
@@ -138,13 +142,24 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     "antigravity-cli",
     "antigravity-oauth-token",
   );
-  const usageKeychainsPath = path.join(usageHome, "Library", "Keychains");
 
   const read = Effect.gen(function* () {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     // API-key and Agent Platform sign-ins have no account quota.
     if (input.authMethod !== "oauth-personal" && input.authMethod !== "oauth-business") {
       return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
+    }
+    const hasToken = yield* fs.exists(tokenPath);
+    if (!hasToken) {
+      yield* fs.remove(usageTokenPath, { force: true });
+      // Personal sign-ins only: for Gemini Enterprise, agy reports buckets that ignore the shared quota pool.
+      if (input.authMethod !== "oauth-personal") {
+        return makeUnavailableUsageLimits({
+          checkedAt,
+          reason: "unsupported",
+          message: SIGN_IN_MESSAGE,
+        });
+      }
     }
     const executable = yield* input.executable;
     if (
@@ -158,23 +173,18 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       });
     }
     yield* fs.makeDirectory(path.dirname(usageTokenPath), { recursive: true, mode: 0o700 });
-    if (yield* fs.exists(tokenPath)) {
+    if (hasToken) {
       // Copy each time so the read follows the instance's current sign-in, not an older account.
       yield* fs.copyFile(tokenPath, usageTokenPath);
       yield* fs.chmod(usageTokenPath, 0o600);
-    } else {
-      // CLI 1.5.26+ keeps the sign-in in the OS keyring; a stale copy would shadow it.
-      yield* fs.remove(usageTokenPath, { force: true });
-      // macOS `security` finds the login keychain through $HOME, which this read isolates.
-      if (
-        platform === "darwin" &&
-        Option.isNone(yield* fs.readLink(usageKeychainsPath).pipe(Effect.option))
-      ) {
-        yield* fs.makeDirectory(path.dirname(usageKeychainsPath), { recursive: true });
-        yield* fs.symlink(path.join(homeDirectory, "Library", "Keychains"), usageKeychainsPath);
-      }
     }
-    const env = antigravityUsageEnvironment(input.environment, usageHome, caBundlePath);
+    // No token file means the CLI keeps the sign-in itself (the 1.5 CLI prefers an unlocked macOS
+    // Keychain), so it reads from the real home. A signed-out CLI answers "Please sign in".
+    const env = antigravityUsageEnvironment(
+      input.environment,
+      hasToken ? usageHome : undefined,
+      caBundlePath,
+    );
     const resolved = yield* resolveSpawnCommand(executable.executablePath, ["usage", "--json"], {
       env,
     });
@@ -234,6 +244,17 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
         ),
       ),
     ),
+    // Only the address is decoded, so the same account merges across machines and instances.
+    accountEmail:
+      input.authMethod === "oauth-personal" || input.authMethod === "oauth-business"
+        ? fs.readFileString(tokenPath).pipe(
+            Effect.map(
+              (text) =>
+                Option.getOrUndefined(decodeTokenEmail(text))?.id_token_email?.trim() || undefined,
+            ),
+            Effect.orElseSucceed(() => undefined),
+          )
+        : Effect.undefined,
     // Sign-out removes the copied credential with the instance's own.
     clear: fs.remove(usageTokenPath, { force: true }).pipe(Effect.ignore),
   };

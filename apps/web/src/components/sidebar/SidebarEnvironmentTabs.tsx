@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ScopedProjectRef,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
@@ -52,6 +57,31 @@ export function useSidebarEnvironmentTab(
       : (environments.find((environment) => environment.environmentId === stored)?.environmentId ??
         primaryEnvironmentId);
   return [chosen, setStored] as const;
+}
+
+/**
+ * Narrows the project scope's `environmentId:projectId` keys to the chosen tab. A tab alone covers
+ * all its projects, including the scratch project behind threads without one.
+ */
+export function scopeProjectKeysToEnvironment(
+  environmentId: EnvironmentId | null,
+  projectScopedKeys: Set<string> | null,
+  scopedProjectGroups: ReadonlyArray<{ readonly memberProjectRefs: readonly ScopedProjectRef[] }>,
+  projects: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly id: ProjectId }>,
+): Set<string> | null {
+  if (environmentId === null) return projectScopedKeys;
+  const refs =
+    scopedProjectGroups.length > 0
+      ? scopedProjectGroups.flatMap((group) => group.memberProjectRefs)
+      : projects.map((project) => ({
+          environmentId: project.environmentId,
+          projectId: project.id,
+        }));
+  return new Set(
+    refs
+      .filter((ref) => ref.environmentId === environmentId)
+      .map((ref) => `${ref.environmentId}:${ref.projectId}`),
+  );
 }
 
 /** Opening a thread from another environment, which widens the scope to reveal it, switches to its tab. */
