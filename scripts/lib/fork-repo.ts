@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the desktop build config calls this before any Effect runtime exists.
+// oxlint-disable effecttsgo/node-builtin-import -- the desktop build config calls this before any Effect runtime exists.
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 

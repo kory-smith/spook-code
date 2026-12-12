@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- mirrors upstream's allowlisted Sidebar.shortcuts.browser.test.tsx, which fakes the socket the same way. */
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, type ThreadId } from "@t3tools/contracts";
